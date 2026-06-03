@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пиксельная Рисовалка</title>
+    <style>
+        /* Стили для кружков палитры */
+        .color-swatch {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #45475a;
+            transition: transform 0.1s, border-color 0.1s;
+        }
+
+        .color-swatch:hover {
+            transform: scale(1.15);
+            border-color: #cdd6f4;
+        }
+
+        .color-swatch.selected {
+            border-color: #ffffff;
+            transform: scale(1.1);
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1e1e2e;
+            color: #cdd6f4;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-size: 24px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Панель инструментов */
+        .toolbar {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: #252538;
+            padding: 10px 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .tool-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Выбор цвета */
+        input[type="color"] {
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 5px;
+            cursor: pointer;
+            background: none;
+        }
+
+        /* Кнопки управления */
+        button {
+            background: #45475a;
+            color: #cdd6f4;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #585b70;
+        }
+
+        button.active {
+            background: #f38ba8;
+            color: #11111b;
+        }
+
+        /* Контейнер холста */
+        #canvas-container {
+            background: #11111b;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        canvas {
+            display: block;
+            cursor: cell;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🎨 Пиксель-Арт Генератор</h1>
+
+    <!-- Панель инструментов -->
+    <div class="toolbar">
+        <div class="tool-group">
+            <label for="colorPicker">Цвет:</label>
+            <input type="color" id="colorPicker" value="#f38ba8">
+            <button onclick="downloadImage()" style="background: #b4befe; color: #11111b;">Скачать PNG</button>
+        </div>
+        
+        <div class="tool-group">
+            <label for="gridSizeSelect">Размер:</label>
+            <select id="gridSizeSelect" onchange="changeGridSize(this.value)" style="background: #45475a; color: #cdd6f4; border: none; padding: 6px; border-radius: 5px; font-weight: bold; cursor: pointer;">
+                <option value="16">16 x 16</option>
+                <option value="32">32 x 32</option>
+                <option value="64">64 x 64</option>
+            </select>
+            <button id="brushBtn" class="active" onclick="setTool('brush')">Кисть</button>
+            <button id="eraserBtn" onclick="setTool('eraser')">Ластик</button>
+            <button id="bucketBtn" onclick="setTool('bucket')">Заливка</button>
+            <button id="pipetteBtn" onclick="setTool('pipette')">Пипетка</button>
+            <button id="gridToggleBtn" class="active" onclick="toggleGrid()" style="background: #585b70;">Сетка: ВКЛ</button>
+
+        </div>
+
+        <div class="tool-group">
+            <button onclick="clearCanvas()" style="background: #f38ba8; color: #11111b;">Очистить</button>
+        </div>
+    </div>
+
+    <!-- Контейнер для рисования -->
+    <div id="canvas-container">
+        <canvas id="pixelCanvas"></canvas>
+        <!-- Палитра быстрых цветов -->
+        <div class="palette" style="display: flex; gap: 10px; margin-top: 15px; background: #252538; padding: 10px 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+            <div style="background:#000000;" class="color-swatch" onclick="selectQuickColor('#000000')"></div>
+            <div style="background:#ffffff;" class="color-swatch" onclick="selectQuickColor('#ffffff')"></div>
+            <div style="background:#ff0000;" class="color-swatch" onclick="selectQuickColor('#ff0000')"></div>
+            <div style="background:#00ff00;" class="color-swatch" onclick="selectQuickColor('#00ff00')"></div>
+            <div style="background:#0000ff;" class="color-swatch" onclick="selectQuickColor('#0000ff')"></div>
+            <div style="background:#ffff00;" class="color-swatch" onclick="selectQuickColor('#ffff00')"></div>
+            <div style="background:#ff00ff;" class="color-swatch" onclick="selectQuickColor('#ff00ff')"></div>
+            <div style="background:#00ffff;" class="color-swatch" onclick="selectQuickColor('#00ffff')"></div>
+            <div style="background:#ffaa00;" class="color-swatch" onclick="selectQuickColor('#ffaa00')"></div>
+        </div>
+
+    </div>
+
+    <script>
+        const canvas = document.getElementById('pixelCanvas');
+        const ctx = canvas.getContext('2d');
+        const colorPicker = document.getElementById('colorPicker');
+        const brushBtn = document.getElementById('brushBtn');
+        const eraserBtn = document.getElementById('eraserBtn');
+
+        // Переменные теперь строго через let, чтобы их можно было менять!
+        const CANVAS_SIZE = 400; 
+        let GRID_SIZE = 16;    
+        let PIXEL_SIZE = CANVAS_SIZE / GRID_SIZE; 
+
+        const BACKGROUND_COLOR = '#f1f5f9'; 
+
+        canvas.width = CANVAS_SIZE;
+        canvas.height = CANVAS_SIZE;
+
+        let undoHistory = []; // Массив для хранения предыдущих состояний холста
+        const MAX_HISTORY = 20; // Максимальное количество шагов назад (чтобы не перегружать память)
+
+        let gridData = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(BACKGROUND_COLOR));
+        
+        let currentTool = 'brush'; 
+        let isDrawing = false;
+        let showGrid = true; // По умолчанию сетка всегда включена
+     
+
+        function drawGrid() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let x = 0; x < GRID_SIZE; x++) {
+                for (let y = 0; y < GRID_SIZE; y++) {
+                    ctx.fillStyle = gridData[x][y];
+                    ctx.fillRect(x * PIXEL_SIZE, y * PIXEL_SIZE, PIXEL_SIZE, PIXEL_SIZE);
+                }
+            }
+
+            // 2. Линии сетки рисуем ТОЛЬКО если флаг showGrid равен true
+            if (showGrid) {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 0.5;
+                for (let i = 0; i <= GRID_SIZE; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(i * PIXEL_SIZE, 0);
+                    ctx.lineTo(i * PIXEL_SIZE, CANVAS_SIZE);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, i * PIXEL_SIZE);
+                    ctx.lineTo(CANVAS_SIZE, i * PIXEL_SIZE);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function saveState() {
+            // Делаем глубокую копию текущего двумерного массива gridData
+            const currentState = gridData.map(row => [...row]);
+            
+            // Добавляем в историю
+            undoHistory.push(currentState);
+            
+            // Если история стала слишком большой, удаляем самый старый шаг
+            if (undoHistory.length > MAX_HISTORY) {
+                undoHistory.shift();
+            }
+        }
+
+
+        function fillPixel(e) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            const pixelX = Math.floor(mouseX / PIXEL_SIZE);
+            const pixelY = Math.floor(mouseY / PIXEL_SIZE);
+
+            if (pixelX >= 0 && pixelX < GRID_SIZE && pixelY >= 0 && pixelY < GRID_SIZE) {
+                if (currentTool === 'brush') {
+                    gridData[pixelX][pixelY] = colorPicker.value; 
+                    drawGrid(); 
+                } else if (currentTool === 'eraser') {
+                    gridData[pixelX][pixelY] = BACKGROUND_COLOR;
+                    drawGrid(); 
+                } else if (currentTool === 'bucket' && e.type === 'mousedown') {
+                    floodFill(pixelX, pixelY, gridData[pixelX][pixelY], colorPicker.value);
+                    drawGrid(); 
+                } else if (currentTool === 'pipette' && e.type === 'mousedown') {
+                    // ПИПЕТКА: Забираем цвет пикселя, на который кликнули
+                    const pickedColor = gridData[pixelX][pixelY];
+                    
+                    // Если кликнули на пустой фон холста — игнорируем
+                    if (pickedColor !== BACKGROUND_COLOR) {
+                        colorPicker.value = pickedColor; // Устанавливаем цвет в основной выбор
+                        setTool('brush'); // Автоматически возвращаем инструмент на Кисть
+                    }
+                }
+            }
+        }
+
+
+
+        // ИСПРАВЛЕННАЯ ФУНКЦИЯ ИЗМЕНЕНИЯ РАЗМЕРА
+        function changeGridSize(newSize) {
+            if (confirm('При изменении размера сетки текущий рисунок будет стерт. Продолжить?')) {
+                GRID_SIZE = parseInt(newSize);
+                PIXEL_SIZE = CANVAS_SIZE / GRID_SIZE; // Теперь это меняется без ошибок!
+
+                gridData = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(BACKGROUND_COLOR));
+                drawGrid();
+            } else {
+                document.getElementById('gridSizeSelect').value = GRID_SIZE;
+            }
+        }
+
+        // ФУНКЦИЯ СКАЧИВАНИЯ ТАКЖЕ ОБНОВЛЕНА ПОД ДИНАМИЧЕСКИЙ РАЗМЕР
+        function downloadImage() {
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = CANVAS_SIZE;
+            tempCanvas.height = CANVAS_SIZE;
+
+            for (let x = 0; x < GRID_SIZE; x++) {
+                for (let y = 0; y < GRID_SIZE; y++) {
+                    tempCtx.fillStyle = gridData[x][y];
+                    tempCtx.fillRect(x * PIXEL_SIZE, y * PIXEL_SIZE, PIXEL_SIZE, PIXEL_SIZE);
+                }
+            }
+
+            const image = tempCanvas.toDataURL("image/png");
+            const link = document.createElement('a');
+            link.download = 'pixel-art.png';
+            link.href = image;
+            link.click();
+        }
+
+        brushBtn.addEventListener('click', () => setTool('brush'));
+
+        eraserBtn.addEventListener('click', () => setTool('eraser'));
+
+        function clearCanvas() {
+            if (confirm('Очистить рисунок?')) {
+                gridData = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(BACKGROUND_COLOR));
+                drawGrid();
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            saveState();
+            isDrawing = true;
+            fillPixel(e);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDrawing) fillPixel(e);
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDrawing = false;
+        });
+
+        drawGrid();
+
+        // Функция переключения активного инструмента
+        function setTool(tool) {
+            currentTool = tool;
+            
+            // Сбрасываем активность со всех кнопок инструментов
+            brushBtn.classList.remove('active');
+            eraserBtn.classList.remove('active');
+            document.getElementById('bucketBtn').classList.remove('active');
+            document.getElementById('pipetteBtn').classList.remove('active');
+            
+            // Подсвечиваем активный инструмент
+            if (tool === 'brush') brushBtn.classList.add('active');
+            if (tool === 'eraser') eraserBtn.classList.add('active');
+            if (tool === 'bucket') document.getElementById('bucketBtn').classList.add('active');
+            if (tool === 'pipette') document.getElementById('pipetteBtn').classList.add('active');
+        }
+
+
+        // Алгоритм умной заливки замкнутой области (Flood Fill)
+        function floodFill(startX, startY, targetColor, replacementColor) {
+            // Если цвет, на который кликнули, уже равен новому цвету — ничего не делаем
+            if (targetColor === replacementColor) return;
+            
+            // Очередь для проверки соседних пикселей
+            const queue = [[startX, startY]];
+            
+            while (queue.length > 0) {
+                const [x, y] = queue.shift();
+                
+                // Проверяем границы холста и совпадение цвета
+                if (x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE && gridData[x][y] === targetColor) {
+                    // Перекрашиваем пиксель
+                    gridData[x][y] = replacementColor;
+                    
+                    // Добавляем в очередь всех четырех соседей (вверх, вниз, влево, вправо)
+                    queue.push([x + 1, y]);
+                    queue.push([x - 1, y]);
+                    queue.push([x, y + 1]);
+                    queue.push([x, y - 1]);
+                }
+            }
+        }
+
+        function toggleGrid() {
+            // Меняем значение на противоположное (true превращается в false и наоборот)
+            showGrid = !showGrid; 
+            
+            const btn = document.getElementById('gridToggleBtn');
+            if (showGrid) {
+                btn.innerText = 'Сетка: ВКЛ';
+                btn.style.background = '#585b70'; // Возвращаем обычный цвет
+            } else {
+                btn.innerText = 'Сетка: ВЫКЛ';
+                btn.style.background = '#45475a'; // Делаем кнопку более темной
+            }
+            
+            // Перерисовываем холст с новой настройкой
+            drawGrid();
+        }
+
+        function undo() {
+            // Проверяем, есть ли у нас сохраненные шаги в истории
+            if (undoHistory.length > 0) {
+                // Достаем последнее сохраненное состояние
+                gridData = undoHistory.pop();
+                // Перерисовываем холст
+                drawGrid();
+            }
+        }
+
+        // Отслеживаем нажатие клавиш на клавиатуре
+        window.addEventListener('keydown', (e) => {
+            // Проверяем, зажат ли Ctrl (или Cmd на Mac) и нажата ли клавиша Z (код клавиши 'z' или 'Z')
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault(); // Отменяем стандартное действие браузера
+                undo(); // Вызываем нашу отмену
+            }
+        });
+
+        function selectQuickColor(colorHex) {
+            // 1. Устанавливаем цвет в главный colorPicker
+            colorPicker.value = colorHex;
+            
+            // 2. Автоматически переключаем инструмент на кисть, если был выбран ластик или заливка
+            setTool('brush');
+            
+            // 3. (Опционально) Подсвечиваем выбранный кружок визуально
+            document.querySelectorAll('.color-swatch').forEach(swatch => {
+                swatch.classList.remove('selected');
+                // Переводим цвета в нижний регистр для точного сравнения строк
+                if (swatch.style.backgroundColor === colorHex || swatch.getAttribute('style').includes(colorHex)) {
+                    swatch.classList.add('selected');
+                }
+            });
+        }
+
+
+    </script>
+</body>
+</html>
